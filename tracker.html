@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的阅读清单</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #f2f3f5; color: #333; min-height: 100vh;
+    display: flex; justify-content: center; padding: 32px 16px 64px;
+  }
+  .app { width: 100%; max-width: 600px; }
+
+  /* 卡片容器 */
+  .card {
+    background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    padding: 24px; margin-bottom: 20px;
+    transition: box-shadow .2s;
+  }
+  .card:hover { box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  .card h1, .card h2 { font-size: 18px; font-weight: 600; margin-bottom: 16px; color: #1a1a1a; }
+
+  /* 表单 */
+  .add-row { display: flex; gap: 10px; }
+  .add-row input {
+    flex: 1; height: 44px; padding: 0 14px; border: 1.5px solid #e0e0e0;
+    border-radius: 10px; font-size: 15px; outline: none; background: #fafbfc;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .add-row input:focus {
+    border-color: #5b8def; box-shadow: 0 0 0 3px rgba(91,141,239,.12);
+    background: #fff;
+  }
+  .add-row input::placeholder { color: #bbb; }
+
+  .btn {
+    height: 44px; padding: 0 22px; border: none; border-radius: 10px;
+    font-size: 15px; font-weight: 500; cursor: pointer; transition: all .15s;
+    white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: #5b8def; color: #fff; }
+  .btn-primary:hover { background: #4a7de0; }
+  .btn-primary:active { transform: scale(0.97); }
+
+  .error-msg { color: #e55; font-size: 13px; margin-top: 10px; display: none; }
+
+  /* 列表 */
+  .meta-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; font-size: 13px; color: #999;
+  }
+
+  .book-list { list-style: none; }
+  .book-item {
+    display: flex; align-items: center; padding: 14px 0;
+    border-bottom: 1px solid #f0f0f0; gap: 12px;
+  }
+  .book-item:last-child { border-bottom: none; }
+
+  /* 复选框 */
+  .book-checkbox {
+    width: 20px; height: 20px; flex-shrink: 0; cursor: pointer;
+    accent-color: #5b8def; /* 现代浏览器原生着色 */
+  }
+
+  .book-info { flex: 1; min-width: 0; }
+  .book-title {
+    font-size: 15px; font-weight: 500; color: #1a1a1a;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: color .2s;
+  }
+  .book-time { font-size: 12px; color: #999; margin-top: 2px; transition: color .2s; }
+
+  /* 已读状态 */
+  .book-item.read .book-title {
+    text-decoration: line-through;
+    color: #bbb;
+  }
+  .book-item.read .book-time {
+    color: #ccc;
+  }
+
+  .book-delete {
+    background: none; border: none; color: #ccc; cursor: pointer;
+    font-size: 18px; padding: 4px 8px; border-radius: 6px; line-height: 1;
+    transition: color .15s, background .15s; flex-shrink: 0;
+  }
+  .book-delete:hover { color: #e55; background: #fef2f2; }
+
+  .empty-state { text-align: center; padding: 40px 0; color: #bbb; font-size: 14px; }
+  .empty-state .icon { font-size: 48px; display: block; margin-bottom: 12px; opacity: .6; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 添加书籍 -->
+  <div class="card">
+    <h1>📚 我的阅读清单</h1>
+    <div class="add-row">
+      <input type="text" id="book-title" placeholder="输入书名，按 Enter 或点添加…" autofocus>
+      <button class="btn btn-primary" id="btn-add">＋ 添加</button>
+    </div>
+    <div class="error-msg" id="error-msg"></div>
+  </div>
+
+  <!-- 书籍列表 -->
+  <div class="card" id="list-card">
+    <div class="meta-bar" id="meta-bar">
+      <span id="count-label">共 0 本书，已读 0 本</span>
+    </div>
+    <div id="list-area"></div>
+  </div>
+
+</div>
+
+<script>
+// ==================== 数据层 ====================
+const STORAGE_KEY = 'reading_tracker_books';
+
+/** @returns {{id:string, title:string, addedAt:string}[]} */
+function loadBooks() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+
+function saveBooks(books) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+}
+
+// ==================== 工具函数 ====================
+function genId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+/** 格式化时间：显示完整的本地日期+时间 */
+function formatTime(isoStr) {
+  const d = new Date(isoStr);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function escHtml(s) {
+  const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(s).replace(/[&<>"']/g, c => map[c]);
+}
+
+// ==================== 渲染 ====================
+function render(books) {
+  const area = document.getElementById('list-area');
+  const countLabel = document.getElementById('count-label');
+  const readCount = books.filter(b => b.read).length;
+
+  countLabel.textContent = `共 ${books.length} 本书，已读 ${readCount} 本`;
+
+  if (books.length === 0) {
+    area.innerHTML = '<div class="empty-state"><span class="icon">📖</span>还没有书，在上面添加你的第一本书吧</div>';
+    return;
+  }
+
+  const html = books
+    .map((b, i) => `
+      <li class="book-item${b.read ? ' read' : ''}">
+        <input type="checkbox" class="book-checkbox" data-action="toggle" data-id="${escHtml(b.id)}"${b.read ? ' checked' : ''} title="标记已读/未读">
+        <div class="book-info">
+          <div class="book-title">${escHtml(b.title)}</div>
+          <div class="book-time">添加于 ${formatTime(b.addedAt)}</div>
+        </div>
+        <button class="book-delete" data-action="delete" data-id="${escHtml(b.id)}" title="删除">×</button>
+      </li>`)
+    .join('');
+
+  area.innerHTML = `<ul class="book-list">${html}</ul>`;
+}
+
+// ==================== 逻辑 ====================
+let books = loadBooks();
+
+function addBook() {
+  const input = document.getElementById('book-title');
+  const errEl = document.getElementById('error-msg');
+  const title = input.value.trim();
+
+  if (!title) {
+    errEl.textContent = '请输入书名';
+    errEl.style.display = 'block';
+    input.focus();
+    return;
+  }
+
+  errEl.style.display = 'none';
+
+  // 新书插入到数组头部（最新的在最前面）
+  books.unshift({
+    id: genId(),
+    title: title,
+    addedAt: new Date().toISOString(),
+  });
+
+  saveBooks(books);
+  render(books);
+
+  input.value = '';
+  input.focus();
+}
+
+function deleteBook(id) {
+  if (!confirm('确定删除这本书吗？')) return;
+  books = books.filter(b => b.id !== id);
+  saveBooks(books);
+  render(books);
+}
+
+function toggleRead(id) {
+  const book = books.find(b => b.id === id);
+  if (book) {
+    book.read = !book.read;
+    saveBooks(books);
+    render(books);
+  }
+}
+
+// ==================== 事件绑定 ====================
+document.getElementById('btn-add').addEventListener('click', addBook);
+
+document.getElementById('book-title').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addBook();
+});
+
+document.getElementById('list-area').addEventListener('click', e => {
+  const btn = e.target.closest('[data-action="delete"]');
+  if (btn) { deleteBook(btn.dataset.id); return; }
+  const cb = e.target.closest('[data-action="toggle"]');
+  if (cb) toggleRead(cb.dataset.id);
+});
+
+// ==================== 初始渲染 ====================
+render(books);
+</script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>单位换算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .container {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    padding: 40px 36px;
+    max-width: 500px;
+    width: 100%;
+  }
+  h1 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 32px;
+    font-size: 28px;
+  }
+  .section {
+    background: #f8f9ff;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+    border: 1px solid #e8ecf4;
+  }
+  .section:last-child { margin-bottom: 0; }
+  .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #444;
+    margin-bottom: 16px;
+    text-align: center;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .row:last-child { margin-bottom: 0; }
+  .input-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .input-group label {
+    font-size: 13px;
+    color: #666;
+    font-weight: 600;
+  }
+  .input-group input, .input-group select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2px solid #dde;
+    border-radius: 8px;
+    font-size: 15px;
+    color: #333;
+    transition: border-color 0.2s;
+    outline: none;
+    background: #fff;
+  }
+  .input-group input:focus, .input-group select:focus {
+    border-color: #667eea;
+  }
+  .convert-btn {
+    width: 100%;
+    padding: 11px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .convert-btn:hover { opacity: 0.9; }
+  .result {
+    text-align: center;
+    font-size: 17px;
+    font-weight: 700;
+    color: #333;
+    margin-top: 12px;
+    min-height: 24px;
+  }
+  .result.error { color: #e74c3c; }
+  .result.success { color: #27ae60; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>📐 单位换算器</h1>
+
+  <!-- 米 ↔ 英尺 -->
+  <div class="section">
+    <div class="section-title">📏 米 / 英尺 换算</div>
+    <div class="row">
+      <div class="input-group">
+        <label for="lenInput">数值</label>
+        <input type="number" id="lenInput" placeholder="输入数值" step="any">
+      </div>
+      <div class="input-group">
+        <label for="lenDir">方向</label>
+        <select id="lenDir">
+          <option value="m2ft">米 → 英尺</option>
+          <option value="ft2m">英尺 → 米</option>
+        </select>
+      </div>
+    </div>
+    <button class="convert-btn" onclick="convertLength()">换 算</button>
+    <div class="result" id="lenResult"></div>
+  </div>
+
+  <!-- 摄氏 ↔ 华氏 -->
+  <div class="section">
+    <div class="section-title">🌡 摄氏 / 华氏 换算</div>
+    <div class="row">
+      <div class="input-group">
+        <label for="tempInput">数值</label>
+        <input type="number" id="tempInput" placeholder="输入数值" step="any">
+      </div>
+      <div class="input-group">
+        <label for="tempDir">方向</label>
+        <select id="tempDir">
+          <option value="c2f">摄氏 → 华氏</option>
+          <option value="f2c">华氏 → 摄氏</option>
+        </select>
+      </div>
+    </div>
+    <button class="convert-btn" onclick="convertTemp()">换 算</button>
+    <div class="result" id="tempResult"></div>
+  </div>
+</div>
+
+<script>
+  const M2FT = 3.28084;
+
+  function showResult(id, text, isError) {
+    var el = document.getElementById(id);
+    el.textContent = text;
+    el.className = 'result ' + (isError ? 'error' : 'success');
+  }
+
+  function getNumber(id) {
+    var raw = document.getElementById(id).value.trim();
+    if (raw === '') return null;
+    var n = Number(raw);
+    if (isNaN(n)) return null;
+    return n;
+  }
+
+  function convertLength() {
+    var val = getNumber('lenInput');
+    if (val === null) {
+      showResult('lenResult', '请输入数字', true);
+      return;
+    }
+    var dir = document.getElementById('lenDir').value;
+    var result, fromUnit, toUnit;
+    if (dir === 'm2ft') {
+      result = val * M2FT;
+      fromUnit = '米'; toUnit = '英尺';
+    } else {
+      result = val / M2FT;
+      fromUnit = '英尺'; toUnit = '米';
+    }
+    showResult('lenResult',
+      val + ' ' + fromUnit + ' = ' + result.toFixed(2) + ' ' + toUnit, false);
+  }
+
+  function convertTemp() {
+    var val = getNumber('tempInput');
+    if (val === null) {
+      showResult('tempResult', '请输入数字', true);
+      return;
+    }
+    var dir = document.getElementById('tempDir').value;
+    var result, fromUnit, toUnit;
+    if (dir === 'c2f') {
+      result = val * 9 / 5 + 32;
+      fromUnit = '°C'; toUnit = '°F';
+    } else {
+      result = (val - 32) * 5 / 9;
+      fromUnit = '°F'; toUnit = '°C';
+    }
+    showResult('tempResult',
+      val + ' ' + fromUnit + ' = ' + result.toFixed(2) + ' ' + toUnit, false);
+  }
+
+  // 回车触发换算
+  document.getElementById('lenInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') convertLength();
+  });
+  document.getElementById('tempInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') convertTemp();
+  });
+</script>
+</body>
+</html>
