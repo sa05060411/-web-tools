@@ -28,4 +28,4 @@ FastGPT · DeepSeek · HTML · CSS · JavaScript · Git / GitHub · VS Code · C
 
 ## 📮 联系我
 
-【邮箱待补】
+【邮箱】2177206315 【电话】13384782029
